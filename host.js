@@ -8,29 +8,32 @@ async function login(code){B=await open(code);await net.set('hosts/'+net.uid,cod
  net.on('state',v=>{st=v;const q=v&&v.q||0;if(q!==cur){cur=q;an={}}if(q&&!subs[q]){subs[q]=1;net.on('answers/'+q,a=>{if(q===cur){an=a||{};view='';}})}view='';tick()});net.on('players',v=>{pl=v||{};view='';tick()});
  try{let l;const w=async()=>{if(document.visibilityState==='visible')l=await navigator.wakeLock.request('screen')};await w();document.addEventListener('visibilitychange',()=>w().catch(()=>{}))}catch(e){}setInterval(tick,100)}
 const subs={};net.online(v=>{online=v;view=''});
-function form(msg=''){m.innerHTML=`<form class="mid" id="f"><h1>Quiz controller</h1><label for="c">Your host code</label><input id="c" autocapitalize="characters" autocomplete="off" required><button class="go">Open</button><p class="no">${msg}</p></form>`;f.onsubmit=async e=>{e.preventDefault();const v=c.value.trim().toUpperCase();try{await login(v)}catch(x){B=null;form(x.name==='OperationError'?'Wrong code. Check it and try again.':'The database refused this. Check that the rules are pasted and published.')}}}
+function form(msg=''){m.innerHTML=`<form class="mid" id="f">${logo('સભા','ક્વિઝ')}<div class="box"><label for="c">Your host code</label><input id="c" autocapitalize="characters" autocomplete="off" required><button class="go">Open controller</button><p class="no">${msg}</p></div></form>`;f.onsubmit=async e=>{e.preventDefault();const v=c.value.trim().toUpperCase();try{await login(v)}catch(x){B=null;form(x.name==='OperationError'?'Wrong code. Check it and try again.':'The database refused this. Check that the rules are pasted and published.')}}}
 const saved=store.get();if(saved){try{await login(saved)}catch(e){form()}}else form();
 const act=async f=>{if(busy)return;busy=true;err='';view='';tick();try{await f()}catch(e){err='That did not go through. Check your internet and tap again.'}busy=false;view='';tick()};
-const release=q=>act(()=>net.update({['answers/'+q]:null,state:{run:(st&&st.run)||String(Date.now()),q,total:B.length,t0:net.TS,g:B[q-1].g,e:B[q-1].e,o:B[q-1].o,won:(st&&st.won)||null}}));
+const release=q=>{sfx.go();return act(()=>net.update({['answers/'+q]:null,state:{run:(st&&st.run)||String(Date.now()),q,total:B.length,t0:net.TS,g:B[q-1].g,e:B[q-1].e,o:B[q-1].o,won:(st&&st.won)||null}}))};
 const finish=()=>act(()=>net.update({'state/done':true}));
 const reset=()=>act(()=>net.update({answers:null,players:null,state:{run:String(Date.now()),q:0}}));
 function pick(q){const w=Object.values(st.won||{}).map(x=>x.uid),c=B[q-1].a;return Object.entries(an).filter(([u,a])=>a.c===c&&pl[u]).sort((x,y)=>w.includes(x[0])-w.includes(y[0])||x[1].t-y[1].t||(x[0]<y[0]?-1:1))[0]}
-let judged='';
+let judged='',cue=0,tk=0;
 function judge(){const id=st.run+'/'+st.q+'/'+st.t0;if(judged===id||busy)return;judged=id;const q=st.q,w=pick(q),res=w?{uid:w[0],n:pl[w[0]].n,c:B[q-1].a}:{c:B[q-1].a};const u={'state/res':res};if(w)u['state/won/'+q]={uid:res.uid,n:res.n};net.update(u).catch(()=>{judged=''})}
 function tick(){if(!B||st===undefined)return;const q=st&&st.q||0,d=q?net.now()-st.t0:0,p=!q?'lobby':st.done?'end':st.res?'res':d<READ?'read':d<READ+ANS?'ans':'calc';
  if(p==='calc'&&d>READ+ANS+GRACE&&online)judge();
+ if(p==='calc'&&cue!==st.t0){cue=st.t0;sfx.roll(1.7)}
+ if(p==='res'&&cue===st.t0){cue=0;if(st.res.uid){confetti();sfx.tada();const n=st.res.n;setTimeout(()=>sfx.say(n),1900)}else sfx.low()}
+ if(p==='ans'){const l=Math.ceil((READ+ANS-d)/1000);if(l<=3&&l!==tk){tk=l;sfx.tick()}}else tk=0;
  if(view!==p+q){view=p+q;draw(p,q)}
  const n=document.getElementById('n');if(n){const l=p==='read'?READ-d:READ+ANS-d;n.textContent=Math.max(0,Math.min(10,Math.ceil(l/1000)))}}
-function draw(p,q){const N=Object.keys(pl).length,A=Object.keys(an).length;let h=`<div class="top en"><span>${N} joined</span><span>${q?`Question ${q} of ${B.length}`:'Lobby'}</span></div>`;
+function draw(p,q){const N=Object.keys(pl).length,A=Object.keys(an).length;document.body.classList.toggle('run',p==='calc');let h=`<div class="top"><span>${N} joined</span><span class="P">${q?`LEVEL ${q}/${B.length}`:'LOBBY'}</span></div>`;
  if(!online)h+='<div class="err">You are offline. Reconnecting…</div>';if(err)h+=`<div class="err">${err}</div>`;
- const nx=q+1<=B.length?`<div class="note"><span class="en">Next: question ${q+1}</span><br>${esc(B[q].g)}</div><button class="go" id="rel" ${busy?'disabled':''}>Release question ${q+1}</button>`:`<button class="go" id="fin" ${busy?'disabled':''}>Show all winners</button>`;
- if(p==='lobby')h+=`<h1>Ready when you are</h1>${nx}<p class="en">People in the quiz (tap a name to remove it)</p><div class="chips">${Object.entries(pl).map(([u,x])=>`<button data-u="${esc(u)}">${esc(x.n)}</button>`).join('')||'<span class="en">Nobody yet. Send the link in your group.</span>'}</div>`;
- if(p==='read'||p==='ans')h+=`<div class="mid c"><p class="en">${p==='read'?'Everyone is reading':'Answers are open'}</p><p class="n" id="n"></p><h2>${esc(st.g)}</h2><p class="en">${A} of ${N} answered</p></div>`;
- if(p==='calc')h+='<div class="mid c"><h1>Finding the winner…</h1></div>';
- if(p==='res'){const r=st.res,R=Object.values(an).filter(a=>a.c===r.c).length;h+=`<div class="win">${r.uid?`<span>વિજેતા 🎉</span><b>${esc(r.n)}</b>`:'<b>કોઈ વિજેતા નહીં</b><span class="en">Nobody got it right</span>'}</div><p class="c en">${A} answered, ${R} correct</p><div class="note"><b>${esc(st.o[r.c][0])}</b><br><span class="en">${esc(st.o[r.c][1])}</span></div>${nx}`}
- if(p==='end')h+=`<h1>આજના વિજેતાઓ 🎉</h1><ol class="w">${Object.keys(st.won||{}).map(k=>`<li><span>પ્રશ્ન ${k}</span><b>${esc(st.won[k].n)}</b></li>`).join('')||'<li>—</li>'}</ol>`;
+ const nx=q+1<=B.length?`<div class="box"><span class="en">Next: question ${q+1}</span><h2>${esc(B[q].g)}</h2></div><button class="go" id="rel" ${busy?'disabled':''}>Release question ${q+1}</button>`:`<button class="go" id="fin" ${busy?'disabled':''}>Show all winners</button>`;
+ if(p==='lobby')h+=`${nx}<button class="snd" id="snd">Test the winner sound</button><p class="say">Tap a name to remove it</p><div class="chips">${Object.entries(pl).map(([u,x])=>`<button data-u="${esc(u)}">${sprite(hue(u),1.6,'')}${esc(x.n)}</button>`).join('')||'<span class="say">Nobody yet. Send the link in your group.</span>'}</div>`;
+ if(p==='read'||p==='ans')h+=`<div class="mid"><p class="say">${p==='read'?'Everyone is reading':'Answers are open!'}</p><p class="n" id="n"></p><div class="box c"><h2>${esc(st.g)}</h2></div>${p==='ans'?`<p class="say">${A} of ${N} answered</p>`:''}</div>`;
+ if(p==='calc')h+=`<div class="mid c"><p class="P lv">WHO WON?</p></div><div class="stand">${sprite(1,5,'jog')}${sprite(0,5,'jog')}${sprite(4,5,'jog')}</div>`;
+ if(p==='res'){const r=st.res,R=Object.values(an).filter(a=>a.c===r.c).length;h+=`<div class="win">`+(r.uid?`<p class="P lv">WINNER!</p><div class="hero">${sprite(hue(r.uid),7,'jmp')}${cup(6)}</div><div class="box"><span class="tag">વિજેતા</span><b class="${[...r.n].length>9?'s':''}">${esc(r.n)}</b></div>`:`<p class="P lv">NO WINNER</p><div class="box"><h1>કોઈ વિજેતા નહીં</h1><p class="en">Nobody got it right</p></div>`)+'</div>'+`<p class="say">${A} answered, ${R} correct</p><div class="box rt">${esc(st.o[r.c][0])}<span class="en">${esc(st.o[r.c][1])}</span></div>${nx}`}
+ if(p==='end')h+=`${logo('આજના','વિજેતા')}<ol class="w">${Object.keys(st.won||{}).map(k=>`<li>${sprite(hue(st.won[k].uid),2.4,'idle')}<b>${esc(st.won[k].n)}</b><span class="P" style="font-size:13px">LV ${k}</span></li>`).join('')||'<li>—</li>'}</ol>`;
  if(p==='lobby'||p==='res'||p==='end')h+=`<button id="rst" style="margin-top:auto">${arm?'Tap again: clears all names and winners':'Reset quiz'}</button>`;
- m.innerHTML=h;const g=i=>document.getElementById(i);if(g('rel'))g('rel').onclick=()=>release(q+1);if(g('fin'))g('fin').onclick=finish;
+ m.innerHTML=h;const g=i=>document.getElementById(i);if(g('snd'))g('snd').onclick=()=>{sfx.roll(1.3);setTimeout(()=>{sfx.tada();setTimeout(()=>sfx.say('Player 1'),1900)},1350)};if(g('rel'))g('rel').onclick=()=>release(q+1);if(g('fin'))g('fin').onclick=finish;
  if(g('rst'))g('rst').onclick=()=>{if(arm){clearTimeout(arm);arm=0;reset()}else{arm=setTimeout(()=>{arm=0;view=''},4000);view=''}};
  m.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{if(confirm('Remove '+b.textContent+'?'))act(()=>net.set('players/'+b.dataset.u,null))})}
 })();
