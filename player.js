@@ -1,5 +1,5 @@
 (async()=>{const m=document.getElementById('m');let net;
-try{net=await connect()}catch(e){m.innerHTML='<div class="mid"><div class="err">જોડાણ થયું નહીં. ઇન્ટરનેટ ચેક કરીને પેજ ફરી ખોલો.<br><span class="en">Could not connect. Check your internet and reopen the page.</span></div></div>';return}
+try{net=await connect()}catch(e){m.innerHTML='<div class="mid"><div class="err">જોડાણ થયું નહીં. ઇન્ટરનેટ ચેક કરીને પેજ ફરી ખોલો.<br><span class="en">Could not connect. Check your internet and reopen the page.</span><br><small class="en">'+esc(e.code||e.message||'')+'</small></div></div>';return}
 let me,st,view='',mine={},online=true,sending=false,fail='';
 const T='<div class="top"><span id="who"></span><span class="en" id="qn"></span></div>';
 const order=q=>{let s=0;for(const c of net.uid+q)s=(s*31+c.charCodeAt(0))>>>0;const a=[0,1,2,3];for(let i=3;i;i--){s=(s*1103515245+12345)>>>0;const j=(s>>>8)%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
