@@ -14,7 +14,7 @@ const act=async f=>{if(busy)return;busy=true;err='';view='';tick();try{await f()
 const release=q=>act(()=>net.update({['answers/'+q]:null,state:{run:(st&&st.run)||String(Date.now()),q,total:B.length,t0:net.TS,g:B[q-1].g,e:B[q-1].e,o:B[q-1].o,won:(st&&st.won)||null}}));
 const finish=()=>act(()=>net.update({'state/done':true}));
 const reset=()=>act(()=>net.update({answers:null,players:null,state:{run:String(Date.now()),q:0}}));
-function pick(q){const w=Object.values(st.won||{}).map(x=>x.uid),c=B[q-1].a;return Object.entries(an).filter(([u,a])=>a.c===c&&pl[u]&&!w.includes(u)).sort((x,y)=>x[1].t-y[1].t||(x[0]<y[0]?-1:1))[0]}
+function pick(q){const w=Object.values(st.won||{}).map(x=>x.uid),c=B[q-1].a;return Object.entries(an).filter(([u,a])=>a.c===c&&pl[u]).sort((x,y)=>w.includes(x[0])-w.includes(y[0])||x[1].t-y[1].t||(x[0]<y[0]?-1:1))[0]}
 let judged='';
 function judge(){const id=st.run+'/'+st.q+'/'+st.t0;if(judged===id||busy)return;judged=id;const q=st.q,w=pick(q),res=w?{uid:w[0],n:pl[w[0]].n,c:B[q-1].a}:{c:B[q-1].a};const u={'state/res':res};if(w)u['state/won/'+q]={uid:res.uid,n:res.n};net.update(u).catch(()=>{judged=''})}
 function tick(){if(!B||st===undefined)return;const q=st&&st.q||0,d=q?net.now()-st.t0:0,p=!q?'lobby':st.done?'end':st.res?'res':d<READ?'read':d<READ+ANS?'ans':'calc';
@@ -27,7 +27,7 @@ function draw(p,q){const N=Object.keys(pl).length,A=Object.keys(an).length;let h
  if(p==='lobby')h+=`<h1>Ready when you are</h1>${nx}<p class="en">People in the quiz (tap a name to remove it)</p><div class="chips">${Object.entries(pl).map(([u,x])=>`<button data-u="${esc(u)}">${esc(x.n)}</button>`).join('')||'<span class="en">Nobody yet. Send the link in your group.</span>'}</div>`;
  if(p==='read'||p==='ans')h+=`<div class="mid c"><p class="en">${p==='read'?'Everyone is reading':'Answers are open'}</p><p class="n" id="n"></p><h2>${esc(st.g)}</h2><p class="en">${A} of ${N} answered</p></div>`;
  if(p==='calc')h+='<div class="mid c"><h1>Finding the winner…</h1></div>';
- if(p==='res'){const r=st.res,R=Object.values(an).filter(a=>a.c===r.c).length;h+=`<div class="win">${r.uid?`<span>વિજેતા 🎉</span><b>${esc(r.n)}</b>`:'<b>કોઈ વિજેતા નહીં</b><span class="en">Nobody new got it right</span>'}</div><p class="c en">${A} answered, ${R} correct</p><div class="note"><b>${esc(st.o[r.c][0])}</b><br><span class="en">${esc(st.o[r.c][1])}</span></div>${nx}`}
+ if(p==='res'){const r=st.res,R=Object.values(an).filter(a=>a.c===r.c).length;h+=`<div class="win">${r.uid?`<span>વિજેતા 🎉</span><b>${esc(r.n)}</b>`:'<b>કોઈ વિજેતા નહીં</b><span class="en">Nobody got it right</span>'}</div><p class="c en">${A} answered, ${R} correct</p><div class="note"><b>${esc(st.o[r.c][0])}</b><br><span class="en">${esc(st.o[r.c][1])}</span></div>${nx}`}
  if(p==='end')h+=`<h1>આજના વિજેતાઓ 🎉</h1><ol class="w">${Object.keys(st.won||{}).map(k=>`<li><span>પ્રશ્ન ${k}</span><b>${esc(st.won[k].n)}</b></li>`).join('')||'<li>—</li>'}</ol>`;
  if(p==='lobby'||p==='res'||p==='end')h+=`<button id="rst" style="margin-top:auto">${arm?'Tap again: clears all names and winners':'Reset quiz'}</button>`;
  m.innerHTML=h;const g=i=>document.getElementById(i);if(g('rel'))g('rel').onclick=()=>release(q+1);if(g('fin'))g('fin').onclick=finish;
