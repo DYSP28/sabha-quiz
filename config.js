@@ -1,0 +1,1 @@
+window.FB_CONFIG={apiKey:"AIzaSyDXDp-VRm1BIuzD0tTCX-66ZtLVmCKUaYo",authDomain:"sabha-quiz.firebaseapp.com",databaseURL:"https://sabha-quiz-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"sabha-quiz",appId:"1:369207082811:web:e7ff8b8cab16b240adc11e"};
