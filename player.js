@@ -1,21 +1,21 @@
 (async()=>{const m=document.getElementById('m');let net;
 try{net=await connect()}catch(e){m.innerHTML='<div class="mid"><div class="err">જોડાણ થયું નહીં. ઇન્ટરનેટ ચેક કરીને પેજ ફરી ખોલો.<br><span class="en">Could not connect. Check your internet and reopen the page.</span><br><small class="en">'+esc(e.code||e.message||'')+'</small></div></div>';return}
-let me,st,view='',mine={},online=true,sending=false,fail='';
+const nick=()=>(st&&st.nm&&st.nm[net.uid])||me.n;let me,st,view='',mine={},online=true,sending=false,fail='';
 const T='<div class="top"><span id="who"></span><span class="P" id="qn"></span></div>';
 const wb=n=>`<b class="${[...n].length>9?'s':''}">${esc(n)}</b>`;
 const order=q=>{let s=0;for(const c of net.uid+q)s=(s*31+c.charCodeAt(0))>>>0;const a=[0,1,2,3];for(let i=3;i;i--){s=(s*1103515245+12345)>>>0;const j=(s>>>8)%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const won=()=>st&&st.won&&Object.values(st.won).find(w=>w.uid===net.uid);
 net.online(v=>{online=v;tick()});
-net.on('players/'+net.uid,v=>{me=v;view='';tick()});net.on('state',v=>{const o=st;st=v;if(!v||!o||o.run!==v.run)mine={};view='';tick()});
+net.on('players/'+net.uid,v=>{me=v;view='';tick()});net.on('state',v=>{const o=st;st=v;if(o&&v&&v.q&&JSON.stringify({...o,nm:0})===JSON.stringify({...v,nm:0})){head();return}if(!v||!o||o.run!==v.run)mine={};view='';tick()});
 function phase(){if(me===undefined||st===undefined)return'load';if(!me)return'join';if(!st||!st.q)return'wait';if(st.done)return'end';if(st.res)return'res';const d=net.now()-st.t0;return d<READ?'read':d<READ+ANS?'ans':'calc'}
-function head(){const w=document.getElementById('who'),q=document.getElementById('qn');if(w)w.textContent=me.n;if(q&&st&&st.q)q.textContent='LEVEL '+st.q}
+function head(){const w=document.getElementById('who'),q=document.getElementById('qn');if(w)w.textContent=nick();if(q&&st&&st.q)q.textContent='LEVEL '+st.q}
 const my=(u,m)=>sprite(hue(net.uid),u,m);let heard='';
 function draw(p){
  document.body.classList.toggle('run',p==='calc');
  if(p==='load')return;
  if(p==='join'){m.innerHTML='<form class="mid" id="f">'+logo('સભા','ક્વિઝ')+'<div><div class="gang">'+[2,1,0,3].map((i,k)=>sprite(i,4.6,k%2?'idle':'jog')).join('')+'</div><div class="box"><label for="nm">તમારું નામ <span class="en">· Your name</span></label><input id="nm" maxlength="22" autocomplete="given-name" required><button class="go">ચાલો રમીએ!</button><p class="no" id="je"></p></div></div></form>';
   f.onsubmit=async e=>{e.preventDefault();const n=nm.value.trim().replace(/\s+/g,' ').slice(0,22);if(!n)return;try{await net.set('players/'+net.uid,{n,j:net.TS})}catch(x){je.textContent='ફરી પ્રયત્ન કરો. / Please try again.'}};return}
- if(p==='wait')m.innerHTML=T+`<div class="mid c"><p class="P lv">READY!</p><div class="box"><h1>તમે ગેમમાં છો!</h1><p>આ તમારું કેરેક્ટર છે. પ્રશ્ન આવે એટલે જલદી જવાબ આપજો.</p><p class="en">This is your character. Keep this page open and get ready.</p></div></div><div class="stand">${my(6,'idle')}</div>`;
+ if(p==='wait')m.innerHTML=T+`<div class="mid c"><p class="P lv">READY!</p><div class="box"><h1>તમે ગેમમાં છો!</h1>${nick()!==me.n?`<p><b>તમારું નામ: ${esc(nick())}</b><br><span class="en">Someone already has your name, so this is yours</span></p>`:''}<p>આ તમારું કેરેક્ટર છે. પ્રશ્ન આવે એટલે જલદી જવાબ આપજો.</p><p class="en">This is your character. Keep this page open and get ready.</p></div></div><div class="stand">${my(6,'idle')}</div>`;
  if(p==='read')m.innerHTML=T+`<div class="mid"><div class="box bub"><h2>${esc(st.g)}</h2><p class="en">${esc(st.e)}</p></div><div class="ask">${sprite(0,6,'idle')}<div style="flex:1"><p class="n" id="n"></p></div></div><p class="say">વાંચી લો, હમણાં જવાબ ખુલશે! <span class="en">Read first, answers open soon</span></p></div>`;
  if(p==='ans'){const wn=won();try{navigator.vibrate(90)}catch(e){}m.innerHTML=T+`<div class="box"><h2>${esc(st.g)}</h2><p class="en">${esc(st.e)}</p></div>`+'<div class="bar" id="br"><i id="b"></i></div><div class="opts">'+order(st.q).map(i=>`<button class="o" data-i="${i}"><strong>${esc(st.o[i][0])}</strong><span class="en">${esc(st.o[i][1])}</span></button>`).join('')+'</div><div class="row"><p class="say" id="msg" role="status"></p>'+my(4.4,'idle')+'</div>';
   const paint=()=>{const k=mine[st.q];m.querySelectorAll('.o').forEach(b=>{b.disabled=k!=null;b.classList.toggle('pick',k==b.dataset.i);b.classList.toggle('dim',k!=null&&k!=b.dataset.i)});msg.innerHTML=fail||(k!=null?'જવાબ મોકલાઈ ગયો! રાહ જુઓ… <span class="en">Answer sent</span>':wn?'તમે જીતી ગયા છો! બીજા કોઈ સાચા નહીં હોય તો જ ફરી જીતશો. <span class="en">You win again only if nobody else is right</span>':'જલદી! એક જ તક! <span class="en">Quick! Only one try</span>')};
